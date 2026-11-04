@@ -71,8 +71,18 @@ end
 
 app.CreateButton = button
 
+-- Classic and Retail size SendMailFrame at 384px inside the 338px MailFrame window,
+-- so its right edge lies in empty space. Anchor to the visible window when it hosts the form.
+local function window()
+    local send, frame = _G.SendMailFrame, _G.MailFrame
+    if frame and send:GetParent() == frame then
+        return frame
+    end
+    return send
+end
+
 function mail:Position()
-    local parent = _G.SendMailFrame
+    local parent = window()
     local right = parent:GetRight()
     if not right then
         return
@@ -161,7 +171,7 @@ function mail:Create()
     end
     local panel = CreateFrame("Frame", nil, parent)
     panel:SetSize(MINIMUM_WIDTH + 36, 440)
-    panel:SetPoint("TOPLEFT", parent, "TOPRIGHT", 5, 0)
+    panel:SetPoint("TOPLEFT", window(), "TOPRIGHT", 5, 0)
     panel:SetClampedToScreen(true)
     local function reposition()
         self:Position()

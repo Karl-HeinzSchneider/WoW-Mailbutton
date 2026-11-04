@@ -409,6 +409,20 @@ assert(app.mail.panel.anchor[1] == "TOPLEFT")
 SendMailFrame:SetScale(4)
 assert(app.mail.panel.anchor[1] == "TOPRIGHT")
 SendMailFrame:SetScale(1)
+-- Classic/Retail: the 384px send form overhangs the visible 338px MailFrame; anchor to the window.
+MailFrame = frame("Frame", UIParent)
+MailFrame.right = 454
+SendMailFrame.parent, SendMailFrame.right = MailFrame, 500
+app.mail.side = nil
+app.mail:Position()
+assert(app.mail.panel.anchor[1] == "TOPLEFT" and app.mail.panel.anchor[2] == MailFrame)
+MailFrame.right = 1800
+app.mail:Position()
+assert(app.mail.panel.anchor[1] == "TOPRIGHT" and app.mail.panel.anchor[2] == MailFrame)
+SendMailFrame.parent, MailFrame = UIParent, nil
+app.mail.side = nil
+app.mail:Position()
+assert(app.mail.panel.anchor[1] == "TOPLEFT" and app.mail.panel.anchor[2] == SendMailFrame)
 assert(app.mail.panel:GetScript("OnUpdate") == nil)
 assert(app.mail.panel.events.DISPLAY_SIZE_CHANGED and app.mail.panel.events.UI_SCALE_CHANGED)
 local originalPosition = app.mail.Position
