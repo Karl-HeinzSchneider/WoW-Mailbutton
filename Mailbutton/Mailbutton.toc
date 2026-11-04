@@ -1,7 +1,7 @@
-## Interface: 16001, 120001, 50502, 20505, 11508
-## Interface-Mists: 50502
-## Interface-TBC: 20505
-## Interface-Classic: 11508
+## Interface: 16001, 120105, 50504, 20506, 11509
+## Interface-Mists: 50504
+## Interface-TBC: 20506
+## Interface-Classic: 11509
 ## Title: Mailbutton
 ## Notes: Saved recipient buttons beside the send-mail form.
 ## Author: Karl-Heinz Schneider
