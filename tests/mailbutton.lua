@@ -3,10 +3,15 @@ local function load(path)
     assert(loadfile(path))("Mailbutton", app)
 end
 load("Mailbutton/src/core/db.lua")
-local db = { nameTable = { Alice = true, Ignored = false, [1] = "Bob", [2] = "Zímtschnecke" } }
+local db = {
+    nameTable = { Alice = true, Ignored = false, [1] = "Bob", [2] = "Zímtschnecke" },
+    ownCharacters = { Alice = false, Bob = true, Ignored = true, Missing = false, ["Zímtschnecke"] = "invalid" },
+}
 app.NormalizeRecipients(db)
 assert(db.nameTable.Alice and db.nameTable.Bob and db.nameTable["Zímtschnecke"])
 assert(not db.nameTable.Ignored and not db.nameTable[1])
+assert(db.ownCharacters.Alice == false and db.ownCharacters.Bob == true)
+assert(db.ownCharacters.Ignored == nil and db.ownCharacters.Missing == nil and db.ownCharacters["Zímtschnecke"] == nil)
 app.db = { factionrealm = db }
 local refreshes = 0
 app.mail = {
@@ -15,6 +20,15 @@ app.mail = {
     end,
 }
 load("Mailbutton/src/mail/recipients.lua")
+assert(table.concat(app.recipients:List(true), ",") == "Bob,Zímtschnecke,Alice")
+assert(app.recipients:Remove("alice") and db.ownCharacters.Alice == nil)
+assert(app.recipients:Undo() and db.ownCharacters.Alice == false)
+assert(app.recipients:Import("alice\nBob\nNewalt", true))
+assert(db.ownCharacters.alice == false and db.ownCharacters.Bob == true and db.ownCharacters.Newalt == nil)
+assert(app.recipients:Undo() and db.ownCharacters.Alice == false and db.ownCharacters.Bob == true)
+assert(app.recipients:Add("bob", false) and db.ownCharacters.Bob == false)
+assert(app.recipients:Add("Bob") and db.ownCharacters.Bob == false)
+db.ownCharacters = {}
 assert(not app.recipients:Validate("!!!"))
 assert(not app.recipients:Validate("Name-!!!"))
 assert(not app.recipients:Validate("!!!-Realm"))
@@ -292,6 +306,21 @@ end
 function methods:SetHighlightTexture(texture)
     self.highlightTexture = texture
 end
+function methods:SetNormalTexture(texture)
+    self.normalTexture = texture
+end
+function methods:SetPushedTexture(texture)
+    self.pushedTexture = texture
+end
+function methods:SetCheckedTexture(texture)
+    self.checkedTexture = texture
+end
+function methods:SetChecked(value)
+    self.checked = value
+end
+function methods:GetChecked()
+    return self.checked
+end
 frame = function(kind, parent)
     local result = setmetatable({
         kind = kind,
@@ -319,7 +348,7 @@ frame = function(kind, parent)
     return result
 end
 CreateFrame = function(kind, _, parent)
-    assert(kind == "Frame" or kind == "Button" or kind == "EditBox" or kind == "ScrollFrame")
+    assert(kind == "Frame" or kind == "Button" or kind == "CheckButton" or kind == "EditBox" or kind == "ScrollFrame")
     return frame(kind, parent)
 end
 local supported, unsupported = pcall(function()
@@ -536,6 +565,13 @@ local saved = {
     factionrealm = { nameTable = { [1] = " Alice ", Bob = true }, showRemoveButtons = true },
 }
 local events, commands = {}, {}
+UnitName = function(unit)
+    assert(unit == "player")
+    return "Alice"
+end
+GetRealmName = function()
+    return "Test Realm"
+end
 local ace = {}
 function ace:NewAddon(addon, name, console, event)
     assert(name == "Mailbutton" and console == "AceConsole-3.0" and event == "AceEvent-3.0")
@@ -597,6 +633,7 @@ assert(categoryCalls == 1 and not app.mail.panel)
 app.options:Register()
 assert(categoryCalls == 1)
 app.addon:OnEnable()
+assert(saved.factionrealm.ownCharacters.Alice == true and saved.factionrealm.ownCharacters.Bob == nil)
 assert(events.ADDON_LOADED and events.MAIL_SHOW and events.MAIL_CLOSED and not app.mail.panel)
 event("ADDON_LOADED", "UnrelatedAddon")
 assert(not app.mail.panel)
@@ -701,4 +738,39 @@ app.addon:OnEnable()
 assert(panel.shown and app.mail.panel == panel and not app.mail.dialog.shown)
 event("MAIL_SHOW")
 assert(app.mail.panel == panel and app.mail.buttons[4].recipient)
+-- Dialog assigns both explicit ownership states; re-adding updates existing names.
+app.mail.add.OnClick()
+assert(not app.mail.ownCharacter:GetChecked())
+app.mail.edit:SetText("Visitor")
+app.mail.edit.OnEnterPressed()
+assert(saved.factionrealm.ownCharacters.Visitor == false and not app.mail.dialog.shown)
+app.mail.add.OnClick()
+app.mail.ownCharacter:SetChecked(true)
+app.mail.edit:SetText("visitor")
+app.mail.edit.OnEnterPressed()
+assert(saved.factionrealm.ownCharacters.Visitor == true)
+app.mail.add.OnClick()
+assert(not app.mail.ownCharacter:GetChecked())
+app.mail:CloseDialog()
+assert(app.recipients:Add("Alice-TestRealm", false))
+app.recipients:IdentifyPlayer()
+assert(saved.factionrealm.ownCharacters["Alice-TestRealm"] == true)
+assert(app.recipients:Remove("Alice"))
+app.recipients:IdentifyPlayer()
+assert(saved.factionrealm.nameTable.Alice and saved.factionrealm.ownCharacters.Alice == true)
+UnitName = function()
+    return "Sylvanas Windrunner"
+end
+GetBuildInfo = function()
+    return "", "", "", 16002
+end
+app.recipients:IdentifyPlayer()
+assert(saved.factionrealm.ownCharacters["Sylvanas Windrunner"] == true)
+assert(app.recipients:Add("Zuljin Bloodaxe", true))
+assert(app.recipients:Add("Amani Warrior", false))
+local grouped = app.recipients:List(true)
+assert(grouped[1] == "Alice" and grouped[2] == "Alice-TestRealm")
+assert(grouped[3] == "Sylvanas Windrunner" and grouped[4] == "Visitor" and grouped[5] == "Zuljin Bloodaxe")
+assert(grouped[#grouped] == "Amani Warrior")
+assert(app.mail.buttons[1].recipient == "Alice" and app.mail.buttons[5].recipient == "Zuljin Bloodaxe")
 print("Lifecycle, command dispatch and options interaction tests passed")

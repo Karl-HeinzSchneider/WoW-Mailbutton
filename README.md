@@ -8,6 +8,8 @@ Small World of Warcraft addon to add buttons to the mailbox to speed up sending 
 
 - Open Mailbox >> Send Mail
 - Use "+" to add a Mailbutton (opens dialogue popup)
+- Check "Own character" for your alts; leave it unchecked for somebody else's character. Add an existing name again to update its flag.
+- Logging in with Mailbutton enabled saves the current character as your own. Buttons sort alphabetically within three groups: your characters, unknown ownership, then somebody else's characters. Existing names stay unknown until identified.
 - Use "-" to show the remove buttons, then remove the ones you don't need ("Undo" brings them back)
 - Press a Mailbutton to set the mail recipient to the corresponding character name
 - Press "Clear" to clear the mail recipient
@@ -17,6 +19,7 @@ Small World of Warcraft addon to add buttons to the mailbox to speed up sending 
 
 Open via the gear button, `/mb` or Settings >> AddOns >> Mailbutton.
 Here you can edit the whole list (one name per line) and import/export it.
+Saved ownership stays attached to retained names. New names from imports or commands have unknown ownership; the plain text export contains names only.
 
 ### Command Line
 

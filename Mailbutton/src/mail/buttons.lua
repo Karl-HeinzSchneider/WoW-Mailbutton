@@ -119,7 +119,7 @@ end
 function mail:ShowDialog()
     if not self.dialog then
         local dialog = CreateFrame("Frame", nil, self.panel)
-        dialog:SetSize(280, 130)
+        dialog:SetSize(280, 175)
         dialog:SetPoint("TOPLEFT", self.panel, "TOPLEFT", 0, -35)
         dialog:SetFrameStrata("DIALOG")
         dialog:SetClampedToScreen(true)
@@ -143,8 +143,21 @@ function mail:ShowDialog()
         edit:SetScript("OnEscapePressed", function()
             dialog:Hide()
         end)
+        local own = CreateFrame("CheckButton", nil, dialog)
+        own:SetSize(24, 24)
+        own:SetPoint("TOPLEFT", 15, -76)
+        own:SetNormalTexture("Interface\\Buttons\\UI-CheckBox-Up")
+        own:SetPushedTexture("Interface\\Buttons\\UI-CheckBox-Down")
+        own:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
+        own:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
+        local ownLabel = dialog:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        ownLabel:SetPoint("LEFT", own, "RIGHT", 4, 0)
+        ownLabel:SetText("Own character")
+        local hint = dialog:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        hint:SetPoint("TOPLEFT", 15, -104)
+        hint:SetText("Unchecked: somebody else's character")
         local function accept()
-            if app.recipients:Add(edit:GetText()) then
+            if app.recipients:Add(edit:GetText(), own:GetChecked() and true or false) then
                 dialog:Hide()
             end
         end
@@ -152,14 +165,15 @@ function mail:ShowDialog()
         dialog:SetScript("OnHide", function()
             edit:ClearFocus()
         end)
-        button(dialog, "Add", 120, 15, -85, accept)
-        button(dialog, "Close", 120, 145, -85, function()
+        button(dialog, "Add", 120, 15, -135, accept)
+        button(dialog, "Close", 120, 145, -135, function()
             dialog:Hide()
         end)
-        self.dialog, self.edit = dialog, edit
+        self.dialog, self.edit, self.ownCharacter = dialog, edit, own
     end
     self.dialog:Show()
     self.edit:SetText("")
+    self.ownCharacter:SetChecked(false)
     self.edit:SetFocus()
 end
 
@@ -288,7 +302,7 @@ function mail:Refresh()
     if not self.panel then
         return
     end
-    local names = app.recipients:List()
+    local names = app.recipients:List(true)
     local total = #names
     -- Measure every saved recipient, so changing pages cannot change column width.
     local width = MINIMUM_WIDTH
