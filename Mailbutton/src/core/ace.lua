@@ -21,6 +21,7 @@ end
 
 function addon:OnEnable()
     app.mail.suspended = false
+    app.recipients:IdentifyPlayer()
     self:RegisterEvent("ADDON_LOADED", "RefreshMail")
     self:RegisterEvent("MAIL_SHOW", "RefreshMail")
     self:RegisterEvent("MAIL_CLOSED", function()

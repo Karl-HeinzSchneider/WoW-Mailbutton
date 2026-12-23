@@ -5,8 +5,10 @@ app.recipients = recipients
 -- One session-only snapshot; never add undo state to saved variables.
 function recipients:Remember()
     self.undoNames = {}
+    self.undoOwnership = {}
     for name, enabled in pairs(app.db.factionrealm.nameTable) do
         self.undoNames[name] = enabled
+        self.undoOwnership[name] = app.db.factionrealm.ownCharacters[name]
     end
 end
 
@@ -15,13 +17,19 @@ function recipients:Undo()
         return false
     end
     local saved = app.db.factionrealm.nameTable
+    local ownership = app.db.factionrealm.ownCharacters
+    for name in pairs(ownership) do
+        ownership[name] = nil
+    end
     for name in pairs(saved) do
         saved[name] = nil
     end
     for name, enabled in pairs(self.undoNames) do
         saved[name] = enabled
+        ownership[name] = self.undoOwnership[name]
     end
     self.undoNames = nil
+    self.undoOwnership = nil
     app.mail:Refresh()
     return true
 end
@@ -117,26 +125,53 @@ function recipients:Import(text, replace)
             saved[name] = nil
         end
     end
+    -- Retained names keep their flags, including case-only edits in the editor.
+    local ownership = app.db.factionrealm.ownCharacters
+    local previousOwnership = {}
+    for name, own in pairs(ownership) do
+        previousOwnership[name:lower()] = own
+    end
     for _, name in ipairs(names) do
         if not self:Find(name) then
             if not replace then
                 self.undoNames = nil
             end
             saved[name] = true
+            ownership[name] = previousOwnership[name:lower()]
+        end
+    end
+    for name in pairs(ownership) do
+        if not saved[name] then
+            ownership[name] = nil
         end
     end
     app.mail:Refresh()
     return true
 end
 
-function recipients:List()
+function recipients:List(grouped)
     local names = {}
     for name, enabled in pairs(app.db.factionrealm.nameTable) do
         if enabled then
             names[#names + 1] = name
         end
     end
-    table.sort(names)
+    local ownership = app.db.factionrealm.ownCharacters
+    local function group(name)
+        if ownership[name] == true then
+            return 1
+        elseif ownership[name] == false then
+            return 3
+        end
+        return 2
+    end
+    table.sort(names, function(a, b)
+        if grouped and group(a) ~= group(b) then
+            return group(a) < group(b)
+        end
+        local lowerA, lowerB = a:lower(), b:lower()
+        return lowerA == lowerB and a < b or lowerA < lowerB
+    end)
     return names
 end
 
@@ -150,7 +185,7 @@ function recipients:Find(name)
     end
 end
 
-function recipients:Add(name)
+function recipients:Add(name, own)
     name = type(name) == "string" and name:match("^%s*(.-)%s*$") or ""
     local valid, message = self:Validate(name)
     if not valid then
@@ -158,12 +193,33 @@ function recipients:Add(name)
         return false
     end
     -- Preserve UTF-8 spelling and realm capitalization instead of byte-wise title casing.
-    if not self:Find(name) then
+    local saved = self:Find(name)
+    if not saved then
         self.undoNames = nil
         app.db.factionrealm.nameTable[name] = true
     end
+    if type(own) == "boolean" then
+        self.undoNames = nil
+        app.db.factionrealm.ownCharacters[saved or name] = own
+    end
     app.mail:Refresh()
     return true
+end
+
+function recipients:IdentifyPlayer()
+    local name = UnitName("player")
+    if not name or name == "" then
+        return
+    end
+    -- Also recognize an existing Name-Realm entry for this character.
+    local realm = GetRealmName()
+    if realm then
+        local qualified = self:Find(name .. "-" .. realm:gsub("%s", ""))
+        if qualified then
+            app.db.factionrealm.ownCharacters[qualified] = true
+        end
+    end
+    self:Add(name, true)
 end
 
 function recipients:Remove(name)
@@ -172,6 +228,7 @@ function recipients:Remove(name)
     if saved then
         self:Remember()
         app.db.factionrealm.nameTable[saved] = nil
+        app.db.factionrealm.ownCharacters[saved] = nil
     end
     app.mail:Refresh()
     return saved ~= nil

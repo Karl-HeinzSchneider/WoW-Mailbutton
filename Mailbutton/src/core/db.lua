@@ -1,7 +1,7 @@
 local _, app = ...
 app.dbDefaults = {
     profile = { logLevel = "INFO" },
-    factionrealm = { showRemoveButtons = false, nameTable = {} },
+    factionrealm = { showRemoveButtons = false, nameTable = {}, ownCharacters = {} },
 }
 
 -- Preserve the historical name -> true map and accept old array-shaped entries.
@@ -19,5 +19,14 @@ function app.NormalizeRecipients(db)
         end
     end
     db.nameTable = names
+    local ownership = {}
+    if type(db.ownCharacters) == "table" then
+        for name, own in pairs(db.ownCharacters) do
+            if names[name] and type(own) == "boolean" then
+                ownership[name] = own
+            end
+        end
+    end
+    db.ownCharacters = ownership
     db.showRemoveButtons = false
 end
